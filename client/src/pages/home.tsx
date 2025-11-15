@@ -1,19 +1,67 @@
 import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
-import type { Cat } from "@shared/schema";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import type { Cat, LikedCat } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Heart, X, RotateCcw, Sparkles, PawPrint } from "lucide-react";
 import { motion, useMotionValue, useTransform, PanInfo } from "framer-motion";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+
+function getOrCreateSessionId(): string {
+  let sessionId = localStorage.getItem("cat-swipe-session");
+  if (!sessionId) {
+    sessionId = `session-${Date.now()}-${Math.random().toString(36).substring(7)}`;
+    localStorage.setItem("cat-swipe-session", sessionId);
+  }
+  return sessionId;
+}
 
 export default function Home() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [likedCats, setLikedCats] = useState<Cat[]>([]);
   const [exitDirection, setExitDirection] = useState<"left" | "right" | null>(null);
   const [showSummary, setShowSummary] = useState(false);
+  const [sessionId] = useState(getOrCreateSessionId);
 
   const { data, isLoading } = useQuery<{ cats: Cat[] }>({
     queryKey: ["/api/cats"],
   });
+
+  const { data: savedLikedCats } = useQuery<{ likedCats: LikedCat[] }>({
+    queryKey: ["/api/liked-cats", sessionId],
+  });
+
+  const saveLikedCatMutation = useMutation({
+    mutationFn: async (cat: Cat) => {
+      const res = await apiRequest("POST", `/api/liked-cats`, {
+        id: cat.id,
+        imageUrl: cat.imageUrl,
+        sessionId,
+      });
+      return await res.json();
+    },
+  });
+
+  const clearLikedCatsMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("DELETE", `/api/liked-cats/${sessionId}`);
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/liked-cats", sessionId] });
+    },
+  });
+
+  useEffect(() => {
+    if (savedLikedCats?.likedCats && savedLikedCats.likedCats.length > 0) {
+      const catsList: Cat[] = savedLikedCats.likedCats.map(lc => ({
+        id: lc.id,
+        imageUrl: lc.imageUrl,
+        liked: true,
+      }));
+      setLikedCats(catsList);
+      setShowSummary(true);
+    }
+  }, [savedLikedCats]);
 
   const cats = data?.cats || [];
   const currentCat = cats[currentIndex];
@@ -40,6 +88,7 @@ export default function Home() {
     
     if (direction === "right" && currentCat) {
       setLikedCats(prev => [...prev, currentCat]);
+      saveLikedCatMutation.mutate(currentCat);
     }
 
     const isLastCat = currentIndex >= cats.length - 1;
@@ -60,6 +109,7 @@ export default function Home() {
     setLikedCats([]);
     setShowSummary(false);
     setExitDirection(null);
+    clearLikedCatsMutation.mutate();
   };
 
   useEffect(() => {
