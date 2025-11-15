@@ -9,11 +9,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const numberOfCats = 15;
       const cats = [];
 
+      const factPromises = Array.from({ length: numberOfCats }, () =>
+        fetch("https://catfact.ninja/fact")
+          .then(res => res.json())
+          .then(data => data.fact)
+          .catch(() => "Cats are amazing creatures!")
+      );
+
+      const facts = await Promise.all(factPromises);
+
       for (let i = 0; i < numberOfCats; i++) {
         cats.push({
           id: `cat-${Date.now()}-${i}-${Math.random().toString(36).substring(7)}`,
           imageUrl: `https://cataas.com/cat?timestamp=${Date.now()}-${i}`,
           liked: false,
+          fact: facts[i],
         });
       }
 

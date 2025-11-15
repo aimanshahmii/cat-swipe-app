@@ -297,6 +297,15 @@ export default function Home() {
             >
               NOPE
             </motion.div>
+
+            {/* Cat Fact */}
+            {currentCat.fact && (
+              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/60 to-transparent p-6 pt-12">
+                <p className="text-white text-sm md:text-base leading-relaxed" data-testid="text-cat-fact">
+                  {currentCat.fact}
+                </p>
+              </div>
+            )}
           </motion.div>
         </div>
       </div>

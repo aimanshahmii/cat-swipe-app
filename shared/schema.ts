@@ -6,6 +6,7 @@ export const catSchema = z.object({
   id: z.string(),
   imageUrl: z.string(),
   liked: z.boolean().optional(),
+  fact: z.string().optional(),
 });
 
 export type Cat = z.infer<typeof catSchema>;
