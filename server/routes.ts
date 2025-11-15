@@ -7,7 +7,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/cats", async (req, res) => {
     try {
       const numberOfCats = 15;
-      const cats = [];
 
       const factPromises = Array.from({ length: numberOfCats }, () =>
         fetch("https://catfact.ninja/fact")
@@ -16,17 +15,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           .catch(() => "Cats are amazing creatures!")
       );
 
+      const cataasResponse = await fetch(`https://cataas.com/api/cats?limit=${numberOfCats}`);
+      const cataasData = await cataasResponse.json();
+
       const facts = await Promise.all(factPromises);
 
-      const baseTimestamp = Date.now();
-      for (let i = 0; i < numberOfCats; i++) {
-        cats.push({
-          id: `cat-${baseTimestamp}-${i}-${Math.random().toString(36).substring(7)}`,
-          imageUrl: `https://cataas.com/cat?timestamp=${baseTimestamp + i * 1000}`,
+      const cats = cataasData.slice(0, numberOfCats).map((catData: any, i: number) => {
+        const catId = catData._id || catData.id || `cat-${Date.now()}-${i}`;
+        return {
+          id: catId,
+          imageUrl: `https://cataas.com/cat/${catId}`,
           liked: false,
           fact: facts[i],
-        });
-      }
+        };
+      });
 
       res.json({ cats });
     } catch (error) {
