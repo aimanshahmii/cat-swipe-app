@@ -1,8 +1,8 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Cat } from "@shared/schema";
 import { Button } from "@/components/ui/button";
-import { Heart, X, RotateCcw, Sparkles } from "lucide-react";
+import { Heart, X, RotateCcw, Sparkles, PawPrint } from "lucide-react";
 import { motion, useMotionValue, useTransform, PanInfo } from "framer-motion";
 
 export default function Home() {
@@ -17,11 +17,12 @@ export default function Home() {
 
   const cats = data?.cats || [];
   const currentCat = cats[currentIndex];
-  const remainingCats = cats.length - currentIndex;
 
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-200, 200], [-25, 25]);
   const opacity = useTransform(x, [-200, -100, 0, 100, 200], [0, 1, 1, 1, 0]);
+  const likeOpacity = useTransform(x, [0, 100], [0, 1]);
+  const nopeOpacity = useTransform(x, [-100, 0], [1, 0]);
 
   const handleDragEnd = (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     const threshold = 100;
@@ -33,17 +34,21 @@ export default function Home() {
   };
 
   const handleSwipe = (direction: "left" | "right") => {
+    if (exitDirection) return;
+    
     setExitDirection(direction);
     
     if (direction === "right" && currentCat) {
-      setLikedCats([...likedCats, currentCat]);
+      setLikedCats(prev => [...prev, currentCat]);
     }
 
+    const isLastCat = currentIndex >= cats.length - 1;
+
     setTimeout(() => {
-      if (currentIndex === cats.length - 1) {
+      if (isLastCat) {
         setShowSummary(true);
       } else {
-        setCurrentIndex(currentIndex + 1);
+        setCurrentIndex(prev => prev + 1);
       }
       setExitDirection(null);
       x.set(0);
@@ -59,6 +64,8 @@ export default function Home() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (showSummary || exitDirection) return;
+      
       if (e.key === "ArrowLeft") {
         handleSwipe("left");
       } else if (e.key === "ArrowRight") {
@@ -68,7 +75,7 @@ export default function Home() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentIndex, cats.length]);
+  }, [currentIndex, cats.length, showSummary, exitDirection]);
 
   if (isLoading) {
     return (
@@ -93,8 +100,9 @@ export default function Home() {
             <div className="inline-flex items-center justify-center w-20 h-20 bg-primary/10 rounded-full mb-6">
               <Sparkles className="w-10 h-10 text-primary" />
             </div>
-            <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-4">
-              You loved {likedCats.length} {likedCats.length === 1 ? "cat" : "cats"}! 🐾
+            <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-4 flex items-center justify-center gap-3 flex-wrap" data-testid="text-summary-title">
+              You loved {likedCats.length} {likedCats.length === 1 ? "cat" : "cats"}!
+              <PawPrint className="w-10 h-10 text-primary" />
             </h1>
             {likedCats.length === 0 ? (
               <p className="text-lg text-muted-foreground mb-8">
@@ -160,12 +168,13 @@ export default function Home() {
   const dragMultiplier = exitDirection ? (exitDirection === "right" ? 1 : -1) : 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50 flex flex-col">
+    <div className="min-h-screen bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50 flex flex-col overflow-hidden">
       {/* Header */}
       <header className="relative z-10 pt-6 pb-4 px-4">
         <div className="max-w-md mx-auto flex items-center justify-between">
-          <h1 className="text-3xl font-bold text-foreground flex items-center gap-2" data-testid="text-app-title">
-            Paws & Preferences 🐾
+          <h1 className="text-2xl md:text-3xl font-bold text-foreground flex items-center gap-2" data-testid="text-app-title">
+            <PawPrint className="w-7 h-7 text-primary" />
+            Paws & Preferences
           </h1>
           <div className="text-sm font-semibold bg-white/80 backdrop-blur-sm px-4 py-2 rounded-full shadow-sm" data-testid="text-counter">
             {currentIndex + 1} / {cats.length}
@@ -225,7 +234,7 @@ export default function Home() {
             <motion.div
               className="absolute top-8 right-8 bg-primary text-primary-foreground px-6 py-3 rounded-2xl text-2xl font-bold rotate-12 border-4 border-primary-foreground"
               style={{
-                opacity: useTransform(x, [0, 100], [0, 1]),
+                opacity: likeOpacity,
               }}
             >
               LIKE
@@ -233,7 +242,7 @@ export default function Home() {
             <motion.div
               className="absolute top-8 left-8 bg-destructive text-destructive-foreground px-6 py-3 rounded-2xl text-2xl font-bold -rotate-12 border-4 border-destructive-foreground"
               style={{
-                opacity: useTransform(x, [-100, 0], [1, 0]),
+                opacity: nopeOpacity,
               }}
             >
               NOPE
@@ -248,24 +257,24 @@ export default function Home() {
           <Button
             size="icon"
             variant="destructive"
-            className="w-16 h-16 md:w-20 md:h-20 rounded-full shadow-xl hover:scale-105 active:scale-95 transition-all"
+            className="rounded-full shadow-xl scale-[2.5] md:scale-[3] transition-all"
             onClick={() => handleSwipe("left")}
             disabled={!!exitDirection}
             data-testid="button-dislike"
             aria-label="Dislike cat"
           >
-            <X className="w-8 h-8 md:w-10 md:h-10" />
+            <X className="w-5 h-5" />
           </Button>
 
           <Button
             size="icon"
-            className="w-16 h-16 md:w-20 md:h-20 rounded-full shadow-xl hover:scale-105 active:scale-95 transition-all animate-pulse"
+            className="rounded-full shadow-xl scale-[2.5] md:scale-[3] transition-all animate-pulse"
             onClick={() => handleSwipe("right")}
             disabled={!!exitDirection}
             data-testid="button-like"
             aria-label="Like cat"
           >
-            <Heart className="w-8 h-8 md:w-10 md:h-10" fill="currentColor" />
+            <Heart className="w-5 h-5" fill="currentColor" />
           </Button>
         </div>
       </div>
