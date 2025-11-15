@@ -18,10 +18,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const facts = await Promise.all(factPromises);
 
+      const baseTimestamp = Date.now();
       for (let i = 0; i < numberOfCats; i++) {
         cats.push({
-          id: `cat-${Date.now()}-${i}-${Math.random().toString(36).substring(7)}`,
-          imageUrl: `https://cataas.com/cat?timestamp=${Date.now()}-${i}`,
+          id: `cat-${baseTimestamp}-${i}-${Math.random().toString(36).substring(7)}`,
+          imageUrl: `https://cataas.com/cat?timestamp=${baseTimestamp + i * 1000}`,
           liked: false,
           fact: facts[i],
         });
